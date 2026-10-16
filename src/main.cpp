@@ -9,16 +9,16 @@
 #include "led.h"
 #include "eeprom_manager.h"
 #include "state_machine.h"
+#include "ir.h"
 
 // As validacoes de bring-up (bateria, motores, fan, sensores, bluetooth,
 // eeprom) ficam comentadas por padrao - descomentar conforme o que
 // estiver testando na bancada (cada uma delas bloqueia o boot por um
 // tempo).
 //
-// Entrada do usuario: Bluetooth (app/terminal BLE) ou Serial Monitor
-// como atalho de bancada (KO/ST/SP/EX/TM/TL/TF/TN/TB/RF) - ver aviso
-// completo em state_machine.cpp. IR ainda falta (passo 8 do
-// PLANEJAMENTO.md).
+// Entrada do usuario: Bluetooth (app/terminal BLE), controle IR (KO/ST/
+// SP/EX, ver lib/ir/ir.h) ou Serial Monitor como atalho de bancada
+// (KO/ST/SP/EX/TM/TL/TF/TN/TB/TI/RF) - ver state_machine.cpp.
 
 void setup() {
     Serial.begin(115200);
@@ -32,6 +32,7 @@ void setup() {
     bluetooth_init();
     led_init();
     eeprom_manager_init();
+    ir_init();
 
     // validar_bateria();
     // validar_motores();
@@ -43,7 +44,7 @@ void setup() {
     // validar_controllers();
 
     robot.init(); // ja tenta carregar a calibracao salva (eeprom_manager)
-    Serial.println("Pronto. Envie KO (calibrar), ST (iniciar corrida), SP (parar) ou EX (sair) por Bluetooth ou Serial.");
+    Serial.println("Pronto. Envie KO (calibrar), ST (iniciar corrida), SP (parar) ou EX (sair) por Bluetooth, Serial ou controle IR.");
 }
 
 void loop() {

@@ -8,19 +8,17 @@
 #include "led.h"
 #include "eeprom_manager.h"
 #include "config.h"
+#include "ir.h"
 
 // =====================================================================
-// Entrada do usuario: Bluetooth ja existe (passo 7), mas IR ainda nao
-// (passo 8, PLANEJAMENTO.md secao 13). Aceita comando tanto por
-// Bluetooth quanto por Serial Monitor (o Serial fica como atalho de
-// bancada, util quando nao da pra conectar um celular por perto) - mesmos
-// codigos documentados na secao 8: KO, ST, SP, EX, os de diagnostico
-// TM/TL/TF/TN/TB (decisao do usuario, 22/07/2026: comando via BT, igual
-// o padrao do projeto antigo - opcao 1 da PLANEJAMENTO.md secao 12), e
-// RF (reset de fabrica da calibracao salva, PLANEJAMENTO.md secao 9).
+// Entrada do usuario: Bluetooth, controle IR e Serial Monitor (o Serial
+// fica como atalho de bancada, util quando nao da pra conectar um celular
+// por perto) - mesmos codigos documentados na secao 8 do PLANEJAMENTO.md:
+// KO, ST, SP, EX, os de diagnostico TM/TL/TF/TN/TB/TI, e RF (reset de
+// fabrica da calibracao salva, PLANEJAMENTO.md secao 9).
 //
-// Essa funcao vai virar o user_interface de verdade (merge IR+BT) quando
-// o IR existir - a ideia e so acrescentar mais uma fonte, sem mudar a
+// O IR (lib/ir) so cobre KO/ST/SP/EX: cada tecla vira o mesmo texto que o
+// app manda, entao e so mais uma fonte em read_raw_command(), sem mudar a
 // logica de estados abaixo.
 // =====================================================================
 enum User_Command {
@@ -34,6 +32,7 @@ enum User_Command {
     COMMAND_TEST_FRONTAL_SENSORS,    // TF
     COMMAND_TEST_FAN,                 // TN
     COMMAND_TEST_BATTERY,               // TB
+    COMMAND_TEST_IR,                     // TI
     COMMAND_RESET_CALIBRATION            // RF
 };
 
@@ -47,6 +46,7 @@ static User_Command parse_command(const String &command) {
     if (command == "TF") return COMMAND_TEST_FRONTAL_SENSORS;
     if (command == "TN") return COMMAND_TEST_FAN;
     if (command == "TB") return COMMAND_TEST_BATTERY;
+    if (command == "TI") return COMMAND_TEST_IR;
     if (command == "RF") return COMMAND_RESET_CALIBRATION;
     return COMMAND_NONE;
 }
@@ -124,6 +124,9 @@ static String read_raw_command() {
     String bluetooth_command = read_bluetooth_message();
     if (bluetooth_command != "") return bluetooth_command;
 
+    String ir_command = read_ir_command();
+    if (ir_command != "") return ir_command;
+
     if (Serial.available()) {
         String line = Serial.readStringUntil('\n');
         line.trim();
@@ -165,6 +168,7 @@ static bool handle_diagnostic_command(User_Command command) {
         case COMMAND_TEST_FRONTAL_SENSORS: validar_sensores_frontais(); return true;
         case COMMAND_TEST_FAN:             validar_fan();               return true;
         case COMMAND_TEST_BATTERY:         validar_bateria();           return true;
+        case COMMAND_TEST_IR:              validar_ir();                return true;
         default:                           return false;
     }
 }

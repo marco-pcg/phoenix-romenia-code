@@ -19,7 +19,7 @@ completo, com todas as decisões e o histórico de hardware, está em
 - Turbina de sucção: 1 canal PWM
 - LEDs: 2 grupos FastLED independentes (frontal e principal)
 - Bateria: LiPo 3S/4S
-- Entrada de comando: Bluetooth (BLE) e Serial; infravermelho ainda não implementado
+- Entrada de comando: Bluetooth (BLE), controle IR (receptor no GPIO4) e Serial
 
 O pinout completo e a fonte de cada pino estão documentados em
 `include/pinout.h`.
@@ -68,8 +68,9 @@ O robô tem 3 estados:
 
 ## Comandos
 
-Comandos são recebidos por Bluetooth (prioridade) ou Serial, como strings
-de 2 letras:
+Comandos são recebidos por Bluetooth (prioridade), controle IR ou Serial,
+como strings de 2 letras. O controle IR só cobre `KO`, `ST`, `SP` e `EX`
+(teclas em `lib/ir/ir.h`):
 
 | Comando | Efeito |
 |---|---|
@@ -83,6 +84,7 @@ de 2 letras:
 | `TF` | Teste dos sensores frontais |
 | `TN` | Teste da turbina |
 | `TB` | Teste da bateria |
+| `TI` | Teste do IR: mostra por 15s o protocolo e o código de cada tecla apertada |
 | `KP<v>` | Sobrescreve o ganho `kP` do PID pro próximo `ST` (ex.: `KP1.75`) |
 | `KI<v>` | Sobrescreve o ganho `kI` do PID pro próximo `ST` |
 | `KD<v>` | Sobrescreve o ganho `kD` do PID pro próximo `ST` |
@@ -91,7 +93,7 @@ de 2 letras:
 | `PR` | Reseta `KP`/`KI`/`KD`/`MV`/`FV` pro padrão do código |
 | `PS` | Responde com os valores atuais de `KP`/`KD`/`MV`/`FV` (não inclui `KI`) |
 
-Os comandos de teste (`TM`, `TL`, `TF`, `TN`, `TB`) e os de ajuste
+Os comandos de teste (`TM`, `TL`, `TF`, `TN`, `TB`, `TI`) e os de ajuste
 (`KP`–`FV`, `PR`, `PS`) só são aceitos fora do estado de corrida (a
 confirmação que os comandos de ajuste mandam de volta usa um `delay()`
 bloqueante, que travaria o loop do PID se aceito no meio de uma
@@ -128,7 +130,7 @@ pio device monitor       # abre o monitor serial (115200 baud)
 
 ## Estado atual
 
-Todos os módulos estão implementados e testados, exceto o receptor de
-infravermelho, que depende da confirmação de qual módulo/controle será
-usado na competição. Até lá, o controle do robô é feito inteiramente por
-Bluetooth ou Serial.
+Todos os módulos estão implementados. O receptor de infravermelho ainda não
+foi testado no robô: as teclas em `lib/ir/ir.h` são as do controle Sony do
+robô antigo. Com outro controle, use `TI` para descobrir os códigos e troque
+os valores lá.
