@@ -28,6 +28,7 @@ class Robot {
         // e se os motores ja foram liberados nessa tentativa.
         unsigned long race_start_ms = 0;
         bool motors_released = false;
+        unsigned long last_fan_update_ms = 0;
 
         void calibration_state();
         void race_state();

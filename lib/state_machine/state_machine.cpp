@@ -250,12 +250,21 @@ void Robot::calibration_state() {
 // (decisao do usuario, PLANEJAMENTO.md secao 10) - sai daqui com o
 // comando de STOP, ou sozinho se o failsafe de "saiu da linha" disparar
 // (config.h - FAILSAFE_LINHA_PERDIDA).
+#define FAN_UPDATE_INTERVAL_MS 20
+
 void Robot::race_state() {
     if (PASSO_TURBINA_LIGADO) {
         float target = get_race_fan_voltage();
         float elapsed_s = (millis() - race_start_ms) / 1000.0f;
         float fan_now = min(target, (float)TAMANHO_PASSO_TURBINA * elapsed_s);
-        set_fan_voltage(fan_now);
+
+        // Reescrever o PWM a cada volta do loop (milhares de vezes por
+        // segundo) so tirava tempo do PID. A cada 20ms ainda acompanha a
+        // rampa (2 V/s = 0,04V por atualizacao) e a queda da bateria.
+        if (millis() - last_fan_update_ms >= FAN_UPDATE_INTERVAL_MS) {
+            set_fan_voltage(fan_now);
+            last_fan_update_ms = millis();
+        }
 
         if (!motors_released) {
             if (fan_now >= target - MARGEM_TURBINA_PARTIDA) {
@@ -310,6 +319,7 @@ void Robot::race_state() {
 void Robot::start_race() {
     Serial.println("[state_machine] Iniciando corrida.");
     race_start_ms = millis();
+    last_fan_update_ms = race_start_ms;
     line_lost_since = 0; // zera o cronometro do failsafe pra essa tentativa
 
     // LEDs da corrida: ROXO = parado esperando a turbina subir, AZUL =
