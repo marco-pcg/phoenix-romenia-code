@@ -85,11 +85,11 @@ como strings de 2 letras. O controle IR só cobre `KO`, `ST`, `SP` e `EX`
 | `TN` | Teste da turbina |
 | `TB` | Teste da bateria |
 | `TI` | Teste do IR: mostra por 15s o protocolo e o código de cada tecla apertada |
-| `KP<v>` | Sobrescreve o ganho `kP` do PID pro próximo `ST` (ex.: `KP1.75`) |
-| `KI<v>` | Sobrescreve o ganho `kI` do PID pro próximo `ST` |
-| `KD<v>` | Sobrescreve o ganho `kD` do PID pro próximo `ST` |
-| `MV<v>` | Sobrescreve a tensão base do motor (V) pro próximo `ST` |
-| `FV<v>` | Define a tensão da turbina durante a corrida (V, 0 = desligada) |
+| `KP<v>` | Sobrescreve o ganho `kP` não negativo do PID pro próximo `ST` (ex.: `KP1.75`) |
+| `KI<v>` | Sobrescreve o ganho `kI` não negativo do PID pro próximo `ST` |
+| `KD<v>` | Sobrescreve o ganho `kD` não negativo do PID pro próximo `ST` |
+| `MV<v>` | Sobrescreve a tensão base não negativa do motor (0–12 V) pro próximo `ST` |
+| `FV<v>` | Define a tensão não negativa da turbina durante a corrida (0–12 V, 0 = desligada) |
 | `PR` | Reseta `KP`/`KI`/`KD`/`MV`/`FV` pro padrão do código |
 | `PS` | Responde com os valores atuais de `KP`/`KD`/`MV`/`FV` (não inclui `KI`) |
 
@@ -102,6 +102,11 @@ no próximo `ST`; se nenhum for enviado, o robô usa os valores fixos do
 código
 (mesmo comportamento de sempre). Nada é salvo em EEPROM — some se o
 ESP32 desligar.
+
+Os valores devem ser números decimais completos e finitos; espaços dentro
+do valor, caracteres extras, valores negativos e tensões acima de 12 V são
+rejeitados com uma mensagem de erro, sem alterar o ajuste atual. `PR` e
+`PS` também precisam ser enviados sem argumentos.
 
 ## Configuração antes de gravar
 

@@ -9,6 +9,9 @@
 #include "eeprom_manager.h"
 #include "config.h"
 #include "ir.h"
+#include <errno.h>
+#include <math.h>
+#include <stdlib.h>
 
 // =====================================================================
 // Entrada do usuario: Bluetooth, controle IR e Serial Monitor (o Serial
@@ -66,6 +69,51 @@ static User_Command parse_command(const String &command) {
 // bem em cima do PID (que roda a cada 1ms, ver controllers.h). Como o
 // valor so aplica no PROXIMO ST de qualquer jeito, nao tem motivo real
 // pra aceitar durante a corrida.
+static bool parse_param_value(const String &command, float &value) {
+    if (command.length() <= 2) return false;
+
+    const char *text = command.c_str() + 2;
+    const char *cursor = text;
+    if (*cursor == '+' || *cursor == '-') cursor++;
+
+    bool has_digit = false;
+    while (*cursor >= '0' && *cursor <= '9') {
+        has_digit = true;
+        cursor++;
+    }
+
+    if (*cursor == '.') {
+        cursor++;
+        while (*cursor >= '0' && *cursor <= '9') {
+            has_digit = true;
+            cursor++;
+        }
+    }
+    if (!has_digit) return false;
+
+    if (*cursor == 'e' || *cursor == 'E') {
+        cursor++;
+        if (*cursor == '+' || *cursor == '-') cursor++;
+
+        const char *exponent_start = cursor;
+        while (*cursor >= '0' && *cursor <= '9') cursor++;
+        if (cursor == exponent_start) return false;
+    }
+    if (*cursor != '\0') return false;
+
+    errno = 0;
+    char *end = NULL;
+    value = strtof(text, &end);
+    return end == cursor && errno != ERANGE && isfinite(value);
+}
+
+static bool reject_param_command(const char *parameter, const char *expected) {
+    String message = "[state_machine] Comando " + String(parameter) + " invalido. " + expected;
+    Serial.println(message);
+    send_bluetooth_message(message);
+    return true;
+}
+
 static bool handle_param_command(const String &command) {
     if (command == "PR") {
         reset_pid_overrides();
@@ -87,32 +135,53 @@ static bool handle_param_command(const String &command) {
         send_bluetooth_message(status);
         return true;
     }
+    if (command.startsWith("PR")) {
+        return reject_param_command("PR", "use PR sem valor.");
+    }
+    if (command.startsWith("PS")) {
+        return reject_param_command("PS", "use PS sem valor.");
+    }
     if (command.startsWith("KP")) {
-        float value = command.substring(2).toFloat();
+        float value;
+        if (!parse_param_value(command, value) || value < 0) {
+            return reject_param_command("KP", "use um numero decimal finito >= 0.");
+        }
         set_pid_kp(value);
         send_bluetooth_message("KP=" + String(value, 3) + " (aplica no proximo ST)");
         return true;
     }
     if (command.startsWith("KI")) {
-        float value = command.substring(2).toFloat();
+        float value;
+        if (!parse_param_value(command, value) || value < 0) {
+            return reject_param_command("KI", "use um numero decimal finito >= 0.");
+        }
         set_pid_ki(value);
         send_bluetooth_message("KI=" + String(value, 3) + " (aplica no proximo ST)");
         return true;
     }
     if (command.startsWith("KD")) {
-        float value = command.substring(2).toFloat();
+        float value;
+        if (!parse_param_value(command, value) || value < 0) {
+            return reject_param_command("KD", "use um numero decimal finito >= 0.");
+        }
         set_pid_kd(value);
         send_bluetooth_message("KD=" + String(value, 3) + " (aplica no proximo ST)");
         return true;
     }
     if (command.startsWith("MV")) {
-        float value = command.substring(2).toFloat();
+        float value;
+        if (!parse_param_value(command, value) || value < 0 || value > MAX_MOTOR_VOLTAGE) {
+            return reject_param_command("MV", "use um numero decimal finito entre 0 e 12 V.");
+        }
         set_motor_base_voltage(value);
         send_bluetooth_message("MV=" + String(value, 2) + "V (aplica no proximo ST)");
         return true;
     }
     if (command.startsWith("FV")) {
-        float value = command.substring(2).toFloat();
+        float value;
+        if (!parse_param_value(command, value) || value < 0 || value > MAX_FAN_VOLTAGE) {
+            return reject_param_command("FV", "use um numero decimal finito entre 0 e 12 V.");
+        }
         set_race_fan_voltage(value);
         send_bluetooth_message("FV=" + String(value, 2) + "V (aplica no proximo ST)");
         return true;
