@@ -120,6 +120,42 @@ static bool handle_param_command(const String &command) {
     return false;
 }
 
+static String read_serial_command() {
+    static char line[64];
+    static size_t length = 0;
+    static bool discarding_line = false;
+
+    while (Serial.available() > 0) {
+        char character = (char)Serial.read();
+
+        if (character == '\n') {
+            if (discarding_line) {
+                length = 0;
+                discarding_line = false;
+                return "";
+            }
+
+            line[length] = '\0';
+            String command(line);
+            command.trim();
+            length = 0;
+            return command;
+        }
+
+        if (discarding_line) continue;
+
+        if (length >= sizeof(line) - 1) {
+            length = 0;
+            discarding_line = true;
+            continue;
+        }
+
+        line[length++] = character;
+    }
+
+    return "";
+}
+
 static String read_raw_command() {
     String bluetooth_command = read_bluetooth_message();
     if (bluetooth_command != "") return bluetooth_command;
@@ -127,13 +163,7 @@ static String read_raw_command() {
     String ir_command = read_ir_command();
     if (ir_command != "") return ir_command;
 
-    if (Serial.available()) {
-        String line = Serial.readStringUntil('\n');
-        line.trim();
-        return line;
-    }
-
-    return "";
+    return read_serial_command();
 }
 
 // Usado em RACE_STATE - nao tenta interpretar comando de parametro (ver
